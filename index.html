@@ -253,14 +253,23 @@ footer .fl a:focus-visible { outline: 3px solid var(--rod-ink); outline-offset: 
 .topo-btn:focus-visible { outline-color: var(--accent-ink); outline-offset: -7px; }
 .topo-btn:hover:focus-visible { outline-color: var(--accent); }
 
-/* cursor acompanhante (o cursor do sistema continua visível) */
-.cursor { position: fixed; left: 0; top: 0; z-index: 200; width: 34px; height: 34px; margin: -17px 0 0 -17px; border: 2px solid var(--accent); border-radius: 50%; pointer-events: none; opacity: 0; transition: opacity .2s, width .2s, height .2s, margin .2s, background .2s; }
-.cursor.on { opacity: .75; }
+/* semente do mouse (01/01/2027, no lugar do anel): acompanha a seta do sistema, que continua visível, e brota sobre botão ou link.
+   Fica abaixo e ao lado da seta e some quando o mouse para, para não cobrir o texto de quem lê */
+.cursor { --semente: #9a4a1f; --brilho: #f5ede9; --contorno: #fff; position: fixed; left: 0; top: 0; z-index: 200; color: var(--accent); pointer-events: none; opacity: 0; transition: opacity .25s; }
+.cursor svg { display: block; position: absolute; left: 7px; top: 9px; width: 40px; height: 38px; overflow: visible; transition: transform .2s; }
+.cursor.vira-x svg { transform: translateX(-54px); }
+.cursor.vira-y svg { transform: translateY(-46px); }
+.cursor.vira-x.vira-y svg { transform: translate(-54px, -46px); }
+.cursor.on { opacity: 1; }
+.cursor .caule, .cursor .folhas { transform: scale(0); transform-origin: 20px 30px; transition: transform .22s ease-out; }
+.cursor .folhas { transform-origin: 20px 15px; }
+.cursor.sobre .caule { transform: none; }
+.cursor.sobre .folhas { transform: none; transition-delay: .14s; }
 @media (hover: none), (pointer: coarse) { .cursor { display: none; } }
-.cursor.sobre { width: 56px; height: 56px; margin: -28px 0 0 -28px; background: var(--glow); }
-/* sobre fundo verde ou escuro (cabeçalho, rodapé, bloco dos territórios) o anel verde sumia: ali ele fica branco */
-.cursor.claro { border-color: #fff; }
-.cursor.claro.sobre { background: rgba(255, 255, 255, .2); }
+/* fundo verde ou escuro (cabeçalho, rodapé, bloco dos territórios): broto claro; botão que fica cheio ao passar o mouse: cor da letra dele */
+.cursor.claro { --semente: #e3b23c; --contorno: #0f1713; color: #7fd49c; }
+.cursor.cheio { --semente: #e3b23c; --contorno: var(--accent); color: var(--accent-ink); }
+@media (prefers-color-scheme: dark) { .cursor { --semente: #e3b23c; --contorno: #0f1713; } .cursor.cheio { --semente: #9a4a1f; } }
 
 /* cinema (12/12/2026): abertura escura com a foto em zoom lento, linhas do título que sobem, e (até 15/12/2026) a rastreabilidade em palco (o celular trocava de tela
    a cada passo, ao rolar). Só transform e opacity; sem vídeo, sem biblioteca; "reduzir movimento" e aparelho de pouca memória caem no layout de antes. */
@@ -364,7 +373,6 @@ footer .fl a:focus-visible { outline: 3px solid var(--rod-ink); outline-offset: 
   .trilha li::before, .lugares b { background: none; color: #000; border: 2px solid #000; }
 }
 
-.num-nota { margin: 22px 0 0; text-align: center; color: var(--muted); font-size: 15px; }
 .duas { display: grid; grid-template-columns: 1.05fr 1fr; gap: 72px; align-items: start; }
 .motivos { margin: 10px 0 0; }
 .motivos div { border-top: 1px solid var(--line); padding: 20px 0 22px; }
@@ -438,7 +446,6 @@ section.bloco.cola { padding-top: 48px; }
         <li class="rev" style="--atraso:.16s"><b data-conta="5">5</b><span>capacitações</span></li>
         <li class="rev" style="--atraso:.24s"><b data-conta="4">4</b><span>dias de campo</span></li>
       </ul>
-      <p class="num-nota">O que o plano de trabalho prevê até julho de 2027.</p>
     </div>
   </section>
 
@@ -582,7 +589,7 @@ section.bloco.cola { padding-top: 48px; }
 </footer>
 
 <button type="button" class="topo-btn" id="topo-btn" aria-label="Voltar ao topo da página">↑ Topo</button>
-<div class="cursor" id="cursor" aria-hidden="true"></div>
+<div class="cursor" id="cursor" aria-hidden="true"><svg viewBox="0 0 40 38" stroke="var(--contorno)" stroke-width="1" stroke-linejoin="round"><g class="caule" fill="none" stroke-linecap="round"><path d="M20 30Q18.5 22 20 15" stroke-width="4.4"/><path d="M20 30Q18.5 22 20 15" stroke="currentColor" stroke-width="2.4"/></g><path class="folhas" d="M20 15C21 7 27 3 34 3C34 10 28 16 20 15ZM20 15C19 7 14 3 8 3C8 10 13 16 20 15Z" fill="currentColor"/><g transform="rotate(-18 20 31)"><ellipse cx="20" cy="31" rx="7" ry="4.8" fill="var(--semente)" stroke-width="1.2"/><path d="M16 30.3Q20 27.8 24 29.4" fill="none" stroke="var(--brilho)" stroke-width="1.1" stroke-linecap="round"/></g></svg></div>
 
 <script>
 (function () {
@@ -741,20 +748,32 @@ section.bloco.cola { padding-top: 48px; }
     b.addEventListener('blur', function () { b.style.transform = ''; });
   });
 
-  /* cursor acompanhante: o do sistema continua visível */
-  var cur = document.getElementById('cursor'), cx = 0, cy = 0, ax = 0, ay = 0, rodando = false;
+  /* semente do mouse: a seta do sistema continua visível */
+  var cur = document.getElementById('cursor'), parou = 0, cx = 0, cy = 0, ax = 0, ay = 0, rodando = false;
   function seguir() {
     ax += (cx - ax) * 0.2; ay += (cy - ay) * 0.2;
     cur.style.transform = 'translate(' + ax.toFixed(1) + 'px,' + ay.toFixed(1) + 'px)';
     if (Math.abs(cx - ax) > 0.3 || Math.abs(cy - ay) > 0.3) requestAnimationFrame(seguir); else rodando = false;
   }
+  function estado(el) {
+    if (!el || !el.closest) return;
+    var alvo = el.closest('a, button');
+    cur.classList.toggle('sobre', !!alvo);
+    cur.classList.toggle('claro', !!el.closest('.topo, footer, .escuro'));
+    cur.classList.toggle('cheio', !!(alvo && alvo.matches('.btn.vazado')));
+    clearTimeout(parou);
+    if (!alvo) parou = setTimeout(function () { cur.classList.remove('on'); }, 900); /* parado sobre o texto: some, para não cobrir letra */
+  }
   window.addEventListener('pointermove', function (e) {
-    if (e.pointerType !== 'mouse') { cur.classList.remove('on'); return; } /* dedo ou caneta no tablet: sem anel */
+    if (e.pointerType !== 'mouse') { cur.classList.remove('on'); return; } /* dedo ou caneta no tablet: sem semente */
     cx = e.clientX; cy = e.clientY; cur.classList.add('on');
-    cur.classList.toggle('sobre', !!(e.target.closest && e.target.closest('a, button')));
-    cur.classList.toggle('claro', !!(e.target.closest && e.target.closest('.topo, footer, .escuro')));
+    cur.classList.toggle('vira-x', cx > raiz.clientWidth - 50);
+    cur.classList.toggle('vira-y', cy > window.innerHeight - 50);
+    estado(e.target);
     if (!rodando) { rodando = true; requestAnimationFrame(seguir); }
   }, { passive: true });
+  /* a página rolou com o mouse parado: o que está debaixo da seta mudou */
+  window.addEventListener('scroll', function () { if (cur.classList.contains('on')) estado(document.elementFromPoint(cx, cy)); }, { passive: true });
   document.addEventListener('pointerleave', function () { cur.classList.remove('on'); });
   window.addEventListener('pointerdown', function (e) { if (e.pointerType !== 'mouse') cur.classList.remove('on'); }, { passive: true });
   window.addEventListener('blur', function () { cur.classList.remove('on'); });
